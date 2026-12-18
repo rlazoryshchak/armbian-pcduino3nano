@@ -1,0 +1,46 @@
+name: pcDuino3 Nano Armbian
+on:
+  workflow_dispatch:
+  push:
+    branches: [pcduino3nano-build]
+    paths: [.github/workflows/pcduino3nano.yml]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free space for kernel compilation
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/local/share/boost
+          df -h /
+      - name: Build Debian 13 minimal
+        run: |
+          sudo ./compile.sh build BOARD=pcduino3nano BRANCH=current RELEASE=trixie \
+            BUILD_MINIMAL=yes BUILD_DESKTOP=no KERNEL_CONFIGURE=no EXPERT=yes \
+            COMPRESS_OUTPUTIMAGE=sha,xz SHARE_LOG=no
+      - name: Verify image and generate checksum
+        run: |
+          cd output/images
+          xz -t *.img.xz
+          sha256sum *.img.xz > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Armbian-pcDuino3Nano-trixie-minimal
+          path: |
+            output/images/*.img.xz
+            output/images/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: output/logs/
+          retention-days: 5
