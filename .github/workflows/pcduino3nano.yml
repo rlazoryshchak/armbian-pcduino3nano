@@ -50,6 +50,7 @@ jobs:
       - name: Check the root filesystem and kernel modules
         run: |
           set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" output/images
           cd output/images
           img=$(ls *.img | head -1)
           loop=$(sudo losetup -fP --show "$img")
@@ -77,7 +78,7 @@ jobs:
           CHECK
           cleanup
           trap - EXIT
-          xz -T2 -3 "$img"
+          xz -T2 -3 -c "$img" > "$img.xz"
           xz -t "$img.xz"
           sha256sum "$img.xz" | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -90,6 +91,13 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
+      - name: Preserve raw image if packaging fails
+        if: failure() && hashFiles('output/images/*.img') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unverified-raw-image
+          path: output/images/*.img
+          retention-days: 2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
